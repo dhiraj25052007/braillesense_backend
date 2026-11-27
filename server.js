@@ -5,8 +5,10 @@ const cors = require("cors");
 require("dotenv").config();
 
 const authRoutes = require("./routes/authRoutes");
+const onboardingRoutes = require("./routes/onboardingRoutes");
 const lessonRoutes = require("./routes/lessonRoutes");
 const childRoutes = require("./routes/childRoutes");
+const learningRoutes = require("./routes/learningRoutes");
 const testRoutes = require("./routes/testRoutes");
 
 
@@ -22,7 +24,9 @@ app.get("/", (req, res) => {
 
 // Authentication routes
 app.use("/api/auth", authRoutes);
+app.use("/api/auth", onboardingRoutes);
 app.use("/api/children", childRoutes);
+app.use("/api/children", learningRoutes);
 app.use("/api/lessons", lessonRoutes);
 app.use("/api/tests", testRoutes);
 

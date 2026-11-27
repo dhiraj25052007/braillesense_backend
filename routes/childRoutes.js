@@ -2,8 +2,13 @@
 const express = require("express");
 
 const Child = require("../models/Child");
+const User = require("../models/User");
 const { protect } = require("../middleware/authMiddleware");
 const { allowRoles } = require("../middleware/roleMiddleware");
+const {
+  SUPPORTED_LANGUAGES,
+  getModuleProgress,
+} = require("../utils/learningStats");
 
 const router = express.Router();
 
@@ -109,9 +114,9 @@ router.put("/me", protect, allowRoles("user"), async (req, res) => {
 
     // Validate preferred language if provided
     if (preferredLanguage !== undefined) {
-      if (!["English", "Hindi"].includes(preferredLanguage)) {
+      if (!SUPPORTED_LANGUAGES.includes(preferredLanguage)) {
         return res.status(400).json({
-          message: "Preferred language must be English or Hindi.",
+          message: `Preferred language must be one of: ${SUPPORTED_LANGUAGES.join(", ")}.`,
         });
       }
 
@@ -135,9 +140,30 @@ router.put("/me", protect, allowRoles("user"), async (req, res) => {
       });
     }
 
+    const parent =
+      updates.age !== undefined || updates.preferredLanguage !== undefined
+        ? await User.findById(req.user._id)
+        : null;
+    if (
+      (updates.age !== undefined || updates.preferredLanguage !== undefined) &&
+      !parent
+    ) {
+      return res.status(404).json({ message: "Parent account not found." });
+    }
+
     Object.assign(child, updates);
+    if (parent) {
+      if (updates.age !== undefined) parent.learnerAge = updates.age;
+      if (updates.preferredLanguage !== undefined) {
+        parent.preferredLanguage = updates.preferredLanguage;
+      }
+      await parent.validate();
+    }
 
     await child.save();
+    if (parent) {
+      await parent.save();
+    }
 
     return res.status(200).json({
       message: "Child profile updated successfully.",
@@ -180,6 +206,7 @@ router.get("/me/progress", protect, allowRoles("user"), async (req, res) => {
       completedItems: child.completedItems || [],
       completedAlphabets,
       completedNumbers,
+      ...getModuleProgress(child),
     });
   } catch (error) {
     console.error("Get progress error:", error.message);

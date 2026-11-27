@@ -128,7 +128,7 @@ const testSchema = new mongoose.Schema(
 
     language: {
       type: String,
-      enum: ["English", "Hindi"],
+      enum: ["English", "Hindi", "Marathi"],
       default: "English",
       required: true,
     },

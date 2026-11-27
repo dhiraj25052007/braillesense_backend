@@ -7,6 +7,7 @@ const TestAttempt = require("../models/TestAttempt");
 const Child = require("../models/Child");
 const { protect } = require("../middleware/authMiddleware");
 const { allowRoles } = require("../middleware/roleMiddleware");
+const { setTestQuestions } = require("../utils/testQuestions");
 
 const router = express.Router();
 
@@ -61,66 +62,6 @@ function shuffleArray(arr) {
   return result;
 }
 
-// Prepare questions and temporarily keep the correct answer label
-// outside the Mongoose question schema.
-function prepareQuestions(questions) {
-  if (!Array.isArray(questions)) {
-    throw new Error("Questions must be an array.");
-  }
-
-  return questions.map((question) => {
-    if (!Array.isArray(question.options)) {
-      throw new Error("Every question must have answer options.");
-    }
-
-    const answerLabel = String(question.correctAnswer ?? "")
-      .trim()
-      .toUpperCase();
-
-    const correctOption = question.options.find(
-      (option) =>
-        String(option.label ?? "").trim().toUpperCase() === answerLabel
-    );
-
-    if (!correctOption) {
-      throw new Error(
-        "The correctAnswer must match one of the option labels."
-      );
-    }
-
-    return {
-      answerLabel,
-      question: {
-        prompt: question.prompt,
-        questionType: question.questionType,
-        braillePattern: question.braillePattern,
-        options: question.options.map((option) => ({
-          label: option.label,
-        })),
-        marks: question.marks ?? 1,
-        explanation: question.explanation ?? "",
-      },
-    };
-  });
-}
-
-// Resolve the correct answer label to the generated option ID.
-function attachCorrectOptionIds(test, preparedQuestions) {
-  test.questions.forEach((question, index) => {
-    const answerLabel = preparedQuestions[index].answerLabel;
-
-    const correctOption = question.options.find(
-      (option) => option.label.trim().toUpperCase() === answerLabel
-    );
-
-    if (!correctOption) {
-      throw new Error("Could not resolve the correct answer option.");
-    }
-
-    question.correctOption = correctOption._id;
-  });
-}
-
 // Never expose correctOption before submission.
 function publicTest(test) {
   const data = test.toObject();
@@ -155,8 +96,6 @@ router.post(
         });
       }
 
-      const prepared = prepareQuestions(questions);
-
       const test = new Test({
         title,
         description,
@@ -164,12 +103,11 @@ router.post(
         category,
         difficulty,
         brailleGrade: 1,
-        questions: prepared.map((item) => item.question),
         isPublished: false,
         createdBy: req.user._id,
       });
 
-      attachCorrectOptionIds(test, prepared);
+      setTestQuestions(test, questions);
 
       await test.save();
 
@@ -252,10 +190,7 @@ router.patch(
       if (isPublished !== undefined) test.isPublished = isPublished;
 
       if (Array.isArray(questions)) {
-        const prepared = prepareQuestions(questions);
-        test.questions = prepared.map((item) => item.question);
-        await test.save();
-        attachCorrectOptionIds(test, prepared);
+        setTestQuestions(test, questions);
       }
 
       await test.save();

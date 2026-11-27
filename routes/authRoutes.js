@@ -7,6 +7,8 @@ const User = require("../models/User");
 const Child = require("../models/Child");
 const { protect } = require("../middleware/authMiddleware");
 const { allowRoles } = require("../middleware/roleMiddleware");
+const { SUPPORTED_LANGUAGES } = require("../utils/learningStats");
+const { getOnboardingProfile } = require("../utils/onboarding");
 
 const router = express.Router();
 
@@ -59,10 +61,10 @@ router.post("/register", async (req, res) => {
     // Validate preferred language
     const language = preferredLanguage || "English";
 
-    if (!["English", "Hindi"].includes(language)) {
+    if (!SUPPORTED_LANGUAGES.includes(language)) {
       return res.status(400).json({
         message:
-          "Preferred language must be English or Hindi.",
+          `Preferred language must be one of: ${SUPPORTED_LANGUAGES.join(", ")}.`,
       });
     }
 
@@ -89,6 +91,9 @@ router.post("/register", async (req, res) => {
       email: normalizedEmail,
       password: hashedPassword,
       role: "user",
+      preferredLanguage: language,
+      learnerAge: age,
+      onboardingCompleted: false,
     });
 
     // Create the child's profile linked to the parent
@@ -106,6 +111,7 @@ router.post("/register", async (req, res) => {
         name: parent.name,
         email: parent.email,
         role: parent.role,
+        ...getOnboardingProfile(parent),
       },
     });
   } catch (error) {
@@ -213,6 +219,7 @@ router.post("/login", async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        ...getOnboardingProfile(user, child),
       },
       child: child
         ? {
@@ -257,6 +264,7 @@ router.get("/me", protect, async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        ...getOnboardingProfile(user, child),
       },
       child: child
         ? {
