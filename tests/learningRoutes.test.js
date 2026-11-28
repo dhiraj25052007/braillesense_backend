@@ -13,6 +13,7 @@ function createStore() {
     parent: "parent-1",
     completedItems: [],
     completedModules: [],
+    moduleProgress: [],
     prologueCompleted: false,
     currentStreak: 0,
     longestStreak: 0,
@@ -448,6 +449,7 @@ test("module completion requires Prologue items before unlocking alphabet and nu
   assert.equal(prologue.status, 200);
   assert.equal(store.child.prologueCompleted, true);
   assert.ok(prologue.body.progress.unlockedModules.includes("alphabets"));
+  assert.ok(prologue.body.progress.unlockedModules.includes("numbers"));
 
   const alphabet = await request(
     server,
@@ -458,4 +460,53 @@ test("module completion requires Prologue items before unlocking alphabet and nu
   );
   assert.equal(alphabet.status, 200);
   assert.ok(alphabet.body.progress.completedModules.includes("alphabets"));
+});
+
+test("module resume positions are child-scoped and newer timestamps win", async (t) => {
+  const store = createStore();
+  const server = await startTestServer(store);
+  t.after(() => server.close());
+
+  const newer = "2025-03-02T12:10:00.000Z";
+  const saved = await request(
+    server,
+    "PUT",
+    "/api/children/me/progress/modules/alphabets",
+    {
+      currentIndex: 4,
+      currentItemId: "lesson-alpha_E",
+      completed: false,
+      updatedAt: newer,
+    },
+    "Bearer parent-token"
+  );
+  assert.equal(saved.status, 200);
+
+  const stale = await request(
+    server,
+    "PUT",
+    "/api/children/me/progress/modules/alphabets",
+    {
+      currentIndex: 1,
+      currentItemId: "lesson-alpha_B",
+      completed: false,
+      updatedAt: "2025-03-02T12:09:00.000Z",
+    },
+    "Bearer parent-token"
+  );
+  assert.equal(stale.status, 200);
+  const position = store.child.moduleProgress.find(
+    (entry) => entry.moduleId === "alphabets"
+  );
+  assert.equal(position.currentIndex, 4);
+  assert.equal(position.currentItemId, "lesson-alpha_E");
+
+  const foreign = await request(
+    server,
+    "PUT",
+    "/api/children/me/progress/modules/numbers",
+    { currentIndex: 3, currentItemId: "number-3", completed: false },
+    "Bearer other-token"
+  );
+  assert.equal(foreign.status, 404);
 });

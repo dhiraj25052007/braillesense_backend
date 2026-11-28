@@ -298,6 +298,43 @@ function getModuleProgress(childDoc) {
   return {
     completedModules: Array.from(completed),
     unlockedModules: unlocked,
+    moduleProgress: Array.isArray(childDoc?.moduleProgress)
+      ? childDoc.moduleProgress.map((progress) => ({
+          moduleId: progress.moduleId,
+          currentIndex: Number.isInteger(progress.currentIndex)
+            ? progress.currentIndex
+            : 0,
+          currentItemId: progress.currentItemId || null,
+          completed: Boolean(progress.completed),
+          lastUpdatedAt: progress.lastUpdatedAt
+            ? new Date(progress.lastUpdatedAt).toISOString()
+            : null,
+          checkpoint: progress.checkpoint
+            ? {
+                batchId: progress.checkpoint.batchId || null,
+                itemIds: progress.checkpoint.itemIds || [],
+                questionOrder: progress.checkpoint.questionOrder || [],
+                currentQuestionIndex: Number.isInteger(
+                  progress.checkpoint.currentQuestionIndex
+                )
+                  ? progress.checkpoint.currentQuestionIndex
+                  : 0,
+                answers: Array.isArray(progress.checkpoint.answers)
+                  ? progress.checkpoint.answers.map((answer) => ({
+                      questionId: answer.questionId,
+                      itemId: answer.itemId,
+                      status: answer.status,
+                    }))
+                  : [],
+                completed: Boolean(progress.checkpoint.completed),
+                introductionShown: Boolean(progress.checkpoint.introductionShown),
+                lastUpdatedAt: progress.checkpoint.lastUpdatedAt
+                  ? new Date(progress.checkpoint.lastUpdatedAt).toISOString()
+                  : null,
+              }
+            : null,
+        }))
+      : [],
     modules: MODULE_IDS.map((id) => ({
       id,
       completed: completed.has(id),

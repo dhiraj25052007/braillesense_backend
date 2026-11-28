@@ -306,6 +306,25 @@ function createLearningRouter({
           }
         }
 
+        if (!Array.isArray(child.moduleProgress)) {
+          child.moduleProgress = [];
+        }
+        const existingProgress = child.moduleProgress.find(
+          (progress) => progress.moduleId === moduleId
+        );
+        if (existingProgress) {
+          existingProgress.completed = true;
+          existingProgress.lastUpdatedAt = new Date();
+        } else {
+          child.moduleProgress.push({
+            moduleId,
+            currentIndex: 0,
+            currentItemId: null,
+            completed: true,
+            lastUpdatedAt: new Date(),
+          });
+        }
+
         await child.save();
         return res.status(200).json({
           message: "Module completion recorded.",
@@ -320,6 +339,144 @@ function createLearningRouter({
         console.error("Complete learning module error:", error.message);
         return res.status(500).json({
           message: "Could not record module completion.",
+        });
+      }
+    }
+  );
+
+  router.put(
+    "/me/progress/modules/:moduleId",
+    authMiddleware,
+    parentRoleMiddleware,
+    async (req, res) => {
+      try {
+        const { moduleId } = req.params;
+        if (!MODULE_IDS.includes(moduleId)) {
+          return res.status(400).json({
+            message: `moduleId must be one of: ${MODULE_IDS.join(", ")}.`,
+          });
+        }
+
+        const {
+          currentIndex,
+          currentItemId,
+          completed = false,
+          updatedAt,
+          checkpoint,
+        } = req.body || {};
+        if (!Number.isInteger(currentIndex) || currentIndex < 0) {
+          return res.status(400).json({
+            message: "currentIndex must be a non-negative integer.",
+          });
+        }
+        if (
+          currentItemId !== undefined &&
+          currentItemId !== null &&
+          (typeof currentItemId !== "string" ||
+            currentItemId.length > 160)
+        ) {
+          return res.status(400).json({
+            message: "currentItemId must be a string or null.",
+          });
+        }
+
+        const child = await ChildModel.findOne({ parent: req.user._id });
+        if (!child) {
+          return res.status(404).json({ message: "Child profile not found." });
+        }
+
+        if (!Array.isArray(child.moduleProgress)) {
+          child.moduleProgress = [];
+        }
+        const existing = child.moduleProgress.find(
+          (progress) => progress.moduleId === moduleId
+        );
+        const incomingTime =
+          typeof updatedAt === "string" ? Date.parse(updatedAt) : NaN;
+        const existingTime = existing?.lastUpdatedAt
+          ? new Date(existing.lastUpdatedAt).getTime()
+          : 0;
+        const shouldApply =
+          Number.isNaN(incomingTime) || incomingTime >= existingTime;
+
+        if (shouldApply) {
+          const savedProgress = {
+            moduleId,
+            currentIndex,
+            currentItemId: currentItemId || null,
+            completed: Boolean(completed),
+            lastUpdatedAt: new Date(
+              Number.isNaN(incomingTime) ? Date.now() : incomingTime
+            ),
+          };
+          if (checkpoint && typeof checkpoint === "object") {
+            const validAnswers = Array.isArray(checkpoint.answers)
+              ? checkpoint.answers
+                  .filter(
+                    (answer) =>
+                      answer &&
+                      typeof answer.questionId === "string" &&
+                      typeof answer.itemId === "string" &&
+                      ["pending", "correct", "wrong", "skipped"].includes(
+                        answer.status
+                      )
+                  )
+                  .map((answer) => ({
+                    questionId: answer.questionId,
+                    itemId: answer.itemId,
+                    status: answer.status,
+                  }))
+              : [];
+            savedProgress.checkpoint = {
+              batchId:
+                typeof checkpoint.batchId === "string"
+                  ? checkpoint.batchId
+                  : null,
+              itemIds: Array.isArray(checkpoint.itemIds)
+                ? checkpoint.itemIds.filter((id) => typeof id === "string")
+                : [],
+              questionOrder: Array.isArray(checkpoint.questionOrder)
+                ? checkpoint.questionOrder.filter((id) => typeof id === "string")
+                : [],
+              currentQuestionIndex: Number.isInteger(
+                checkpoint.currentQuestionIndex
+              )
+                ? checkpoint.currentQuestionIndex
+                : 0,
+              answers: validAnswers,
+              completed: Boolean(checkpoint.completed),
+              introductionShown: Boolean(checkpoint.introductionShown),
+              lastUpdatedAt: new Date(
+                typeof checkpoint.updatedAt === "string" &&
+                  !Number.isNaN(Date.parse(checkpoint.updatedAt))
+                  ? checkpoint.updatedAt
+                  : incomingTime
+              ),
+            };
+          }
+          if (existing) {
+            Object.assign(existing, savedProgress);
+          } else {
+            child.moduleProgress.push(savedProgress);
+          }
+          await child.save();
+        }
+
+        return res.status(200).json({
+          message: shouldApply
+            ? "Learning position saved."
+            : "A newer learning position is already saved.",
+          progress: getModuleProgress(child),
+        });
+      } catch (error) {
+        if (error.name === "ValidationError") {
+          return res.status(400).json({
+            message: error.message || "Invalid module progress.",
+          });
+        }
+        console.error("Update learning position error:", error.message);
+        return res.status(500).json({
+          message: "Could not save learning position.",
         });
       }
     }
