@@ -1,6 +1,32 @@
 
 const mongoose = require("mongoose");
 
+const lessonTranslationsSchema = new mongoose.Schema(
+  {
+    hi: {
+      title: { type: String, trim: true },
+      description: { type: String, trim: true },
+    },
+    mr: {
+      title: { type: String, trim: true },
+      description: { type: String, trim: true },
+    },
+  },
+  { _id: false }
+);
+
+const itemTranslationsSchema = new mongoose.Schema(
+  {
+    hi: {
+      explanation: { type: String, trim: true },
+    },
+    mr: {
+      explanation: { type: String, trim: true },
+    },
+  },
+  { _id: false }
+);
+
 const lessonSchema = new mongoose.Schema(
   {
     title: {
@@ -15,9 +41,14 @@ const lessonSchema = new mongoose.Schema(
       trim: true,
     },
 
+    translations: {
+      type: lessonTranslationsSchema,
+      default: undefined,
+    },
+
     language: {
       type: String,
-      enum: ["English", "Hindi"],
+      enum: ["English", "Hindi", "Marathi"],
       default: "English",
       required: true,
     },
@@ -67,6 +98,11 @@ const lessonSchema = new mongoose.Schema(
           type: String,
           trim: true,
           default: "",
+        },
+
+        translations: {
+          type: itemTranslationsSchema,
+          default: undefined,
         },
       },
     ],

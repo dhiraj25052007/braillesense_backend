@@ -39,6 +39,7 @@ router.post("/", protect, allowRoles("admin"), async (req, res) => {
     const {
       title,
       description,
+      translations,
       language,
       category,
       difficulty,
@@ -49,6 +50,7 @@ router.post("/", protect, allowRoles("admin"), async (req, res) => {
     const lesson = await Lesson.create({
       title,
       description,
+      translations,
       language,
       category,
       difficulty,
@@ -117,6 +119,7 @@ router.put("/:id", protect, allowRoles("admin"), async (req, res) => {
     const allowedFields = [
       "title",
       "description",
+      "translations",
       "language",
       "category",
       "difficulty",

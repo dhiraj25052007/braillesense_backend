@@ -42,6 +42,40 @@ All endpoints below use the existing JSON API and bearer-token authentication. A
 - **Response:** `200` with `{ "message": "...", "user": { ...saved preferences } }`. When learner age or language changes, the existing child profile fields are synchronized for compatibility with current child APIs.
 - **Errors:** `400` for unsupported fields/values or incomplete completion; `401` for missing/invalid authentication; `403` for non-parent roles; `404` if the authenticated user no longer exists; `500` for persistence failures.
 
+## Multilingual lesson content
+
+Lesson documents retain their existing English `title`, `description`, and per-item `explanation` fields. Optional `translations.hi` and `translations.mr` objects may provide localized lesson titles/descriptions and per-item explanations:
+
+```json
+{
+  "title": "Grade 1 Alphabets",
+  "description": "English Grade 1 letters",
+  "translations": {
+    "hi": {
+      "title": "अंग्रेज़ी वर्णमाला",
+      "description": "अंग्रेज़ी ग्रेड 1 के अक्षर"
+    },
+    "mr": {
+      "title": "इंग्रजी वर्णमाला",
+      "description": "इंग्रजी ग्रेड १ मधील अक्षरे"
+    }
+  },
+  "content": [
+    {
+      "character": "A",
+      "braillePattern": [1],
+      "explanation": "Grade 1 Braille letter A uses dot 1.",
+      "translations": {
+        "hi": { "explanation": "अंग्रेज़ी ग्रेड 1 ब्रेल में A के लिए बिंदु 1 उभरा होता है।" },
+        "mr": { "explanation": "इंग्रजी ग्रेड १ ब्रेलमध्ये A साठी बिंदू १ उंच असतो." }
+      }
+    }
+  ]
+}
+```
+
+Translations are optional for backward compatibility. The Learn frontend uses the selected profile language when a translation is present, then falls back to the existing English explanation and its safe generated copy. Localized content changes learner-facing text only; lesson item identity and Grade 1 English Braille patterns remain unchanged.
+
 ## Learning sessions and dashboard
 
 Session durations must be measured only while the learner is actively using a learning module. The client must pause its active-time accumulator when a learning screen is inactive, the app is backgrounded, or the learner is idle. Dashboard/profile time must never be submitted as a learning session. The server validates the submitted duration against the wall-clock interval, but cannot independently observe client interaction or background state.
